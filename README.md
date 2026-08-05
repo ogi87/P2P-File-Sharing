@@ -32,7 +32,7 @@ Projekat je podeljen na 4 logičke faze:
   Verifikacija P2P veze pomoću `chrome://webrtc-internals`, inspekcija WebSocket saobraćaja u DevTools-u, i simulacija latencije i gubitka paketa (Network Throttling).
 
 * **Faza 4: Teorijska Analiza Mrežnih Slojeva i Odbrana Rada**  
-  Mapiranje protokola na OSI/TCP-IP model, analiza SCTP/DTLS/UDP steka, NAT prolazak i spremljeni odgovori na pitanja profesora.
+  Mapiranje protokola na OSI/TCP-IP model, analiza SCTP/DTLS/UDP steka, NAT prolazak
 
 ---
 
