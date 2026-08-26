@@ -1,4 +1,3 @@
-// HTML Elementi
 const myIdEl = document.getElementById('my-id');
 const peerStatusEl = document.getElementById('peer-status');
 const targetIdInput = document.getElementById('target-id');
@@ -7,26 +6,21 @@ const fileInput = document.getElementById('file-input');
 const sendBtn = document.getElementById('send-btn');
 const progressBar = document.getElementById('progress-bar');
 
-// Globalne promenljive za komunikaciju
 let ws;
 let peerConnection;
 let dataChannel;
 let myId = null;
 let currentTargetId = null;
 
-// Pufferi za prijem fajlova
 let incomingFileData = [];
 let incomingMeta = null;
 
-// Google STUN server (služi za otkrivanje javne IP adrese)
 const rtcConfig = {
     iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
 };
 
-// Veličina pojedinačnog segmenta fajla (16 KB - idealno za SCTP paket)
 const CHUNK_SIZE = 16384; 
 
-// --- 1. WebSocket Signalizacija ---
 function initWebSocket() {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     ws = new WebSocket(`${protocol}//${window.location.host}`);
@@ -61,12 +55,9 @@ function initWebSocket() {
     };
 }
 
-// --- 2. WebRTC Inicijalizacija i Handshake ---
-
 function createPeerConnection(targetId) {
     peerConnection = new RTCPeerConnection(rtcConfig);
 
-    // KADA SE NAĐE ICE KANDIDAT (IP i Port) -> Šalji ga drugom peer-u preko WebSocket-a
     peerConnection.onicecandidate = (event) => {
         if (event.candidate) {
             ws.send(JSON.stringify({
@@ -77,7 +68,6 @@ function createPeerConnection(targetId) {
         }
     };
 
-    // Praćenje stanja konekcije
     peerConnection.onconnectionstatechange = () => {
         peerStatusEl.innerText = peerConnection.connectionState;
         console.log('[Connection State]:', peerConnection.connectionState);
@@ -86,22 +76,18 @@ function createPeerConnection(targetId) {
     return peerConnection;
 }
 
-// Inicijator konekcije (Klijent A)
 connectBtn.addEventListener('click', async () => {
     currentTargetId = targetIdInput.value.trim();
     if (!currentTargetId) return alert('Unesite ID!');
 
     peerConnection = createPeerConnection(currentTargetId);
 
-    // Otvaranje DataChannel-a za slanje binarnih podataka
     dataChannel = peerConnection.createDataChannel('fileTransfer');
     setupDataChannelEvents(dataChannel);
 
-    // Kreiranje SDP Offer-a
     const offer = await peerConnection.createOffer();
     await peerConnection.setLocalDescription(offer);
 
-    // Slanje Offer-a Klijentu B preko WebSocket servera
     ws.send(JSON.stringify({
         type: 'offer',
         target: currentTargetId,
@@ -109,11 +95,9 @@ connectBtn.addEventListener('click', async () => {
     }));
 });
 
-// Prijemnik konekcije (Klijent B obrađuje Offer)
 async function handleOffer(offer, senderId) {
     peerConnection = createPeerConnection(senderId);
 
-    // Prihvatanje kanala koji je kreirao inicijator
     peerConnection.ondatachannel = (event) => {
         dataChannel = event.channel;
         setupDataChannelEvents(dataChannel);
@@ -123,7 +107,6 @@ async function handleOffer(offer, senderId) {
     const answer = await peerConnection.createAnswer();
     await peerConnection.setLocalDescription(answer);
 
-    // Slanje Answer-a nazad Klijentu A
     ws.send(JSON.stringify({
         type: 'answer',
         target: senderId,
@@ -141,8 +124,6 @@ async function handleCandidate(candidate) {
     }
 }
 
-// --- 3. Rad sa WebRTC DataChannel-om (P2P prenos fajla) ---
-
 function setupDataChannelEvents(channel) {
     channel.binaryType = 'arraybuffer';
 
@@ -157,9 +138,7 @@ function setupDataChannelEvents(channel) {
     };
 }
 
-// Obrada prispelih podataka sa drugog računar-a
 function handleIncomingData(data) {
-    // Provera da li je pristigla poruka JSON (metapodaci o fajlu) ili binarni chunk
     if (typeof data === 'string') {
         const message = JSON.parse(data);
         if (message.type === 'start') {
@@ -169,7 +148,6 @@ function handleIncomingData(data) {
             progressBar.value = 0;
             progressBar.max = message.size;
         } else if (message.type === 'end') {
-            // Sklapanje binarnih delova u konačan fajl i automatsko preuzimanje
             const blob = new Blob(incomingFileData, { type: incomingMeta.mime });
             const downloadUrl = URL.createObjectURL(blob);
             
@@ -182,18 +160,15 @@ function handleIncomingData(data) {
             progressBar.style.display = 'none';
         }
     } else {
-        // Binarni podaci (ArrayBuffer)
         incomingFileData.push(data);
         progressBar.value += data.byteLength;
     }
 }
 
-// Slanje Fajla u delovima (Chunking)
 sendBtn.addEventListener('click', () => {
     const file = fileInput.files[0];
     if (!file) return alert('Izaberite fajl!');
 
-    // 1. Šaljemo metapodatke (Naziv, Veličina, Tip) kao tekstualni JSON
     dataChannel.send(JSON.stringify({
         type: 'start',
         name: file.name,
@@ -201,7 +176,6 @@ sendBtn.addEventListener('click', () => {
         mime: file.type
     }));
 
-    // 2. Čitanje i slanje fajla iz memorije u delovima od po 16KB
     const reader = new FileReader();
     let offset = 0;
 
@@ -210,14 +184,13 @@ sendBtn.addEventListener('click', () => {
     progressBar.max = file.size;
 
     reader.onload = (e) => {
-        dataChannel.send(e.target.result); // Slanje binarnog chunka preko P2P
+        dataChannel.send(e.target.result);
         offset += e.target.result.byteLength;
         progressBar.value = offset;
 
         if (offset < file.size) {
             readNextChunk();
         } else {
-            // Šaljemo signal da je prenos završen
             dataChannel.send(JSON.stringify({ type: 'end' }));
             progressBar.style.display = 'none';
         }
@@ -231,5 +204,4 @@ sendBtn.addEventListener('click', () => {
     readNextChunk();
 });
 
-// Pokretanje WebSocket veze pri učitavanju stranice
 initWebSocket();

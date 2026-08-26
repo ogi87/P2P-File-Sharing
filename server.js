@@ -7,23 +7,18 @@ const app = express();
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server });
 
-// Serviranje statičkih fajlova iz 'public' fascikle
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Skladište aktivnih klijenata: key = clientId, value = WebSocket objekat
 const clients = new Map();
 
 wss.on('connection', (ws) => {
-    // Generisanje jedinstvenog ID-a za svakog povezanog korisnika
     const clientId = Math.random().toString(36).substring(2, 9);
     clients.set(clientId, ws);
 
     console.log(`[Konekcija] Klijent spojen: ${clientId}`);
 
-    // Slanje dodijeljenog ID-a klijentu
     ws.send(JSON.stringify({ type: 'init', id: clientId }));
 
-    // Prijem poruka od klijenta i prosleđivanje ciljanom klijentu (target)
     ws.on('message', (rawMessage) => {
         try {
             const parsed = JSON.parse(rawMessage);
@@ -47,7 +42,6 @@ wss.on('connection', (ws) => {
         }
     });
 
-    // Uklanjanje klijenta iz mape prilikom prekida veze
     ws.on('close', () => {
         console.log(`[Diskonekcija] Klijent otišao: ${clientId}`);
         clients.delete(clientId);
